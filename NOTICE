@@ -1,0 +1,13 @@
+Dxcarep — notices
+
+Image sizing constants and the image-token formula in dxcarep/preprocess.py follow the
+public inference reference of DeepSeek-V4.1-Flash:
+
+    https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+    (config.json, inference/image_processor.py, inference/vision.py)
+
+DeepSeek and DeepSeek-V4.1-Flash are names of DeepSeek.
+This project is not affiliated with or endorsed by DeepSeek.
+
+The DXGI screen capture backend is provided by the dxcam package:
+    https://github.com/ra1nty/DXcam

@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dxcarep"
+version = "0.1.0"
+description = "Dxcarep (Dxcam Vprep) — capture, slice and preprocess screen pixels"
+requires-python = ">=3.10"
+dependencies = ["numpy", "opencv-python-headless", "dxcam"]
+
+[project.scripts]
+dxcarep = "dxcarep.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["dxcarep*"]

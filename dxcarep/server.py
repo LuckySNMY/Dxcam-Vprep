@@ -31,6 +31,28 @@ from .window import crop_window, find_window, list_windows
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PORT = 8792
 DEFAULT_OUT_DIR = PROJECT_ROOT / "out"
+DEFAULT_SHOT_KEEP = 50      # auto-named daemon_shot_* files kept at most
+DEFAULT_SHOT_MAX_AGE_S = 3600.0
+
+
+def _prune_default_shots(keep: int = DEFAULT_SHOT_KEEP,
+                         max_age: float = DEFAULT_SHOT_MAX_AGE_S) -> int:
+    """Prune only the daemon's own auto-named files; never touch user-specified --out files."""
+    try:
+        files = sorted(DEFAULT_OUT_DIR.glob("daemon_shot_*.png"),
+                       key=lambda p: p.stat().st_mtime, reverse=True)
+    except OSError:
+        return 0
+    now = time.time()
+    removed = 0
+    for i, p in enumerate(files):
+        try:
+            if i >= keep or (now - p.stat().st_mtime) > max_age:
+                p.unlink()
+                removed += 1
+        except OSError:
+            pass
+    return removed
 
 
 class CaptureService:
@@ -78,11 +100,14 @@ class CaptureService:
         t2 = time.perf_counter()
         image, pinfo = preprocess(crop, gear=gear)
         t3 = time.perf_counter()
-        if not out:
+        auto_out = not out
+        if auto_out:
             DEFAULT_OUT_DIR.mkdir(parents=True, exist_ok=True)
             out = str(DEFAULT_OUT_DIR / ("daemon_shot_%d.png" % int(time.time() * 1000)))
         nbytes = save_image(out, image, quality=quality)
         t4 = time.perf_counter()
+        if auto_out:
+            _prune_default_shots()
         self.shots += 1
         x, y, w, h = info.client
         return {
@@ -180,6 +205,7 @@ def make_server(port: int = DEFAULT_PORT, output_idx: int = 0) -> DxcarepHTTPSer
 def serve(port: int = DEFAULT_PORT, output_idx: int = 0) -> int:
     httpd = make_server(port, output_idx)
     print("dxcarep daemon listening on http://127.0.0.1:%d (pid %d)" % (port, os.getpid()), flush=True)
+    _prune_default_shots()      # clean up auto-named shots left from the previous run
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

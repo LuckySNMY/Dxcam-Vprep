@@ -20,6 +20,8 @@ The idea is simple: give the model the pixels it needs, at the size it will actu
   - `image_tokens = grid_h × (grid_w + 1) + 2`.
 - **Gears** — `std` (the size the model itself would settle on), `save` (≤ 1260 px wide), `tiny` (≤ 840 px wide).
 - **Local daemon** — a small HTTP service on `127.0.0.1:8792` that keeps the camera and imports warm. A shot takes ~30 ms inside the service instead of paying a ~1.1 s `import dxcam` + camera-creation cost every time. It can be started automatically on the first `shot`.
+- **Thin Python client** — `dxcarep.client.shot()` / `health()` / `windows()` call the resident daemon over HTTP from an already-running Python program: no process startup, no dxcam import, ~43 ms per `std` shot measured from an existing process (~30 ms of that is the daemon itself).
+- **Auto cleanup** — daemon-generated `out\daemon_shot_*.png` files are pruned to the newest 50 and at most 1 hour old. Paths passed with `--out` / `shot(out=...)` are never touched.
 
 ## Requirements
 
@@ -120,6 +122,22 @@ GET /health
 GET /windows?filter=...
 GET /shot?window=<hwnd|title>&gear=std|save|tiny[&out=<path>][&quality=90]
 ```
+
+### Calling the daemon from Python
+
+When your program stays alive (a loop, an automation agent, a server), import the thin client instead of paying a new process per shot:
+
+```python
+from dxcarep.client import shot, health, windows
+
+h = health()                                  # ~4 ms when the daemon is up
+meta = shot(window="Notepad", gear="save", out=r"out\ready.png")
+print(meta["out"], meta["ms"]["total"])      # ~43 ms client call for std: ~30 ms daemon + HTTP/JSON
+```
+
+`shot()` returns the same dict as `shot --json`, and raises `DxcarepError` when the daemon is unreachable (start it with `python -m dxcarep start`). With `out=None` the daemon writes to `out\daemon_shot_<ms>.png`; those auto-named files are pruned automatically (keep ≤50, age ≤1 hour), so a repeated loop does not fill the disk. Files you name yourself via `--out` or `out=` are left alone.
+
+For an un-resized matrix, use the in-process API above (`ScreenCapture().grab()`); it works alongside the daemon and avoids the PNG round-trip entirely.
 
 ## How the V4.1-Flash sizing works
 
